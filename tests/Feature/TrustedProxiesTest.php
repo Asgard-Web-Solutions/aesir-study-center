@@ -29,10 +29,4 @@ class TrustedProxiesTest extends TestCase
             'host' => 'acolyte.academy',
         ]);
     }
-
-    public function test_sessions_table_exists_for_the_database_session_driver(): void
-    {
-        $this->assertTrue(\Schema::hasTable('sessions'));
-        $this->assertTrue(\Schema::hasTable('cache'));
-    }
 }

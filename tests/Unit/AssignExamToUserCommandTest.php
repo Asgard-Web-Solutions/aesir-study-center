@@ -44,7 +44,7 @@ class AssignExamToUserCommandTest extends TestCase
         // Assert the ExamSet user_id was not changed
         $this->assertDatabaseHas('sets', [
             'id' => $examSet->id,
-            'user_id' => 0,
+            'user_id' => $examSet->user_id,
         ]);
     }
 

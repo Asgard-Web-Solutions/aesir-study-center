@@ -4,7 +4,7 @@
 
 `php artisan test`
 
-Note: this needs `composer install`, which needs Flux Pro composer credentials (`livewire/flux-pro` from `https://composer.fluxui.dev`) in the Composer global config, or supplied through environment variables (see Laravel Cloud config below). `phpunit.xml` carries a test-only `APP_KEY` and uses in-memory sqlite. Some feature tests need the Vite build (`npm ci && npm run build`) to exist in `public/build`.
+Note: this needs `composer install`, which needs Flux Pro composer credentials (`livewire/flux-pro` from `https://composer.fluxui.dev`) in the Composer global config, or supplied through environment variables (see Laravel Cloud config below). `phpunit.xml` carries a test-only `APP_KEY` and uses in-memory sqlite. Run `npm ci && npm run build` first: many feature tests render views that need the Vite manifest in `public/build`.
 
 ## CI Check Name
 

@@ -24,6 +24,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('sessions');
+        // Intentionally a no-op: up() skips creation when the table already exists,
+        // so down() cannot know whether it owns the table and must not drop it.
     }
 };
