@@ -6,7 +6,7 @@
             {{-- Create a button to Start a conversation --}}
 
             @if ($conversation)
-                <div wire:poll.visible>
+                <div @if ($conversation->dialogs->last()?->user_id) wire:poll.visible @endif>
                     @foreach ($conversation->dialogs as $dialog)
                         @php
                             $side = "";

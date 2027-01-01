@@ -14,6 +14,7 @@ class Dialog extends Model
         'conversation_id',
         'personality_id',
         'user_id',
+        'in_reply_to_dialog_id',
         'message',
     ];
 }

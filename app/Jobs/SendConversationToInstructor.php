@@ -53,13 +53,13 @@ class SendConversationToInstructor implements ShouldQueue
     {
         return [
             (new WithoutOverlapping('instructor-reply-' . $this->conversation->id . '-' . ($this->triggerDialogId ?? 'x')))
-                ->releaseAfter(10)
-                ->expireAfter(90),
+                ->dontRelease()
+                ->expireAfter(65),
         ];
     }
 
     /**
-     * A reply exists once any dialog newer than the user's message exists.
+     * A reply (success or error) is a dialog that answers this exact message.
      */
     private function alreadyReplied(): bool
     {
@@ -68,7 +68,7 @@ class SendConversationToInstructor implements ShouldQueue
         }
 
         return Dialog::where('conversation_id', $this->conversation->id)
-            ->where('id', '>', $this->triggerDialogId)
+            ->where('in_reply_to_dialog_id', $this->triggerDialogId)
             ->exists();
     }
 
@@ -84,7 +84,8 @@ class SendConversationToInstructor implements ShouldQueue
         Dialog::create([
             'conversation_id' => $this->conversation->id,
             'personality_id' => 0,
-            'message' => 'An unexpected error occurred. Please try sending your message again.',
+            'in_reply_to_dialog_id' => $this->triggerDialogId,
+            'message' => 'There was an issue with the OpenAI API. Please try again later.',
         ]);
     }
 
@@ -147,12 +148,17 @@ class SendConversationToInstructor implements ShouldQueue
 
         $messages = array_merge($systemMessages, $dialogMessages);
 
-        $response = $this->ContactAI($messages);
+        $response = $this->ContactAI($messages, true);
+
+        if ($this->alreadyReplied()) {
+            return;
+        }
 
         if ($response['success']) {
             $dialog = Dialog::create([
                 'conversation_id' => $this->conversation->id,
                 'personality_id' => $this->conversation->insight->ai_generated,
+                'in_reply_to_dialog_id' => $this->triggerDialogId,
                 'message' => $response['data'],
             ]);
 
@@ -162,6 +168,7 @@ class SendConversationToInstructor implements ShouldQueue
             $dialog = Dialog::create([
                 'conversation_id' => $this->conversation->id,
                 'personality_id' => 0,
+                'in_reply_to_dialog_id' => $this->triggerDialogId,
                 'message' => $response['error'] . $response['details'],
             ]);
 
@@ -170,7 +177,7 @@ class SendConversationToInstructor implements ShouldQueue
         }
     }
 
-    public function ContactAI($messages) {
+    public function ContactAI($messages, bool $rethrowTransient = false) {
         try {
             if (config('personalities.model') == 'none') {
                 return GenerateFakeAIResponse::execute();
@@ -184,6 +191,17 @@ class SendConversationToInstructor implements ShouldQueue
             return [
                 'success' => true,
                 'data' => $result->choices[0]->message->content,
+            ];
+        } catch (\OpenAI\Exceptions\RateLimitException|\OpenAI\Exceptions\ServerException|\OpenAI\Exceptions\TransporterException $e) {
+            if ($rethrowTransient) {
+                // Let the queue retry (tries/backoff); failed() posts the error at the end.
+                throw $e;
+            }
+            logger()->error('OpenAI API Error: ' . $e->getMessage());
+            return [
+                'success' => false,
+                'error' => 'There was an issue with the OpenAI API. Please try again later.',
+                'details' => $e->getMessage(),
             ];
         } catch (\OpenAI\Exceptions\ErrorException|\OpenAI\Exceptions\RateLimitException|\OpenAI\Exceptions\ServerException $e) {
             logger()->error('OpenAI API Error: ' . $e->getMessage());

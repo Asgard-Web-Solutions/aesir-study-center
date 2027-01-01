@@ -146,30 +146,128 @@ class OpenAiModelCallsTest extends TestCase
         });
     }
 
+    private function userMessage(Conversation $conversation, string $text = 'Hi'): Dialog
+    {
+        return Dialog::create(['conversation_id' => $conversation->id, 'personality_id' => 0, 'user_id' => $conversation->user_id, 'message' => $text]);
+    }
+
+    private function repliesTo(Dialog $message)
+    {
+        return Dialog::where('in_reply_to_dialog_id', $message->id);
+    }
+
     public function test_duplicate_delivery_stores_only_one_reply(): void
     {
         config(['personalities.model' => 'test-model-f']);
         $conversation = $this->conversation();
-        $dialog = Dialog::create(['conversation_id' => $conversation->id, 'personality_id' => 0, 'user_id' => $conversation->user_id, 'message' => 'Hi']);
+        $dialog = $this->userMessage($conversation);
         OpenAI::fake([$this->fakeReply('Only once'), $this->fakeReply('Second')]);
 
         (new SendConversationToInstructor($conversation, $conversation->user_id, $dialog->id))->handle();
         (new SendConversationToInstructor($conversation, $conversation->user_id, $dialog->id))->handle();
 
-        $this->assertSame(1, Dialog::where('conversation_id', $conversation->id)->where('message', 'Only once')->count());
-        $this->assertSame(2, Dialog::where('conversation_id', $conversation->id)->count());
+        $this->assertSame(1, $this->repliesTo($dialog)->count());
+        $this->assertSame('Only once', $this->repliesTo($dialog)->first()->message);
     }
 
-    public function test_failed_job_leaves_an_error_reply_once(): void
+    public function test_reply_to_first_message_arriving_late_does_not_block_second_message(): void
+    {
+        config(['personalities.model' => 'test-model-g']);
+        $conversation = $this->conversation();
+        $msg1 = $this->userMessage($conversation, 'one');
+        $msg2 = $this->userMessage($conversation, 'two');
+        OpenAI::fake([$this->fakeReply('reply one'), $this->fakeReply('reply two')]);
+
+        // msg1's reply lands after msg2 was sent.
+        (new SendConversationToInstructor($conversation, $conversation->user_id, $msg1->id))->handle();
+        (new SendConversationToInstructor($conversation, $conversation->user_id, $msg2->id))->handle();
+
+        $this->assertSame('reply one', $this->repliesTo($msg1)->first()->message);
+        $this->assertSame('reply two', $this->repliesTo($msg2)->first()->message);
+    }
+
+    public function test_duplicate_delivery_while_lock_is_held_is_dropped(): void
+    {
+        config(['personalities.model' => 'test-model-h']);
+        $conversation = $this->conversation();
+        $dialog = $this->userMessage($conversation);
+        OpenAI::fake([$this->fakeReply('should not be used')]);
+
+        $job = new SendConversationToInstructor($conversation, $conversation->user_id, $dialog->id);
+        $middleware = $job->middleware()[0];
+        $lock = \Illuminate\Support\Facades\Cache::lock($middleware->getLockKey($job), 65);
+        $this->assertTrue($lock->get());
+
+        dispatch_sync($job);
+
+        OpenAI::assertNothingSent();
+        $this->assertSame(0, $this->repliesTo($dialog)->count());
+        $lock->release();
+
+        dispatch_sync($job);
+        $this->assertSame(1, $this->repliesTo($dialog)->count());
+    }
+
+    public function test_lock_is_not_released_back_to_queue_and_expires_just_after_timeout(): void
     {
         $conversation = $this->conversation();
-        $dialog = Dialog::create(['conversation_id' => $conversation->id, 'personality_id' => 0, 'user_id' => $conversation->user_id, 'message' => 'Hi']);
+        $job = new SendConversationToInstructor($conversation, $conversation->user_id, 1);
+        $middleware = $job->middleware()[0];
+
+        $this->assertNull($middleware->releaseAfter);
+        $this->assertGreaterThan($job->timeout, $middleware->expiresAfter);
+        $this->assertLessThan(90, $middleware->expiresAfter);
+    }
+
+    public function test_failed_after_a_successful_reply_writes_nothing(): void
+    {
+        config(['personalities.model' => 'test-model-i']);
+        $conversation = $this->conversation();
+        $dialog = $this->userMessage($conversation);
+        OpenAI::fake([$this->fakeReply('Good')]);
         $job = new SendConversationToInstructor($conversation, $conversation->user_id, $dialog->id);
 
-        $job->failed(new \RuntimeException('boom'));
-        $job->failed(new \RuntimeException('boom'));
+        $job->handle();
+        $job->failed(new \RuntimeException('late'));
 
-        $this->assertSame(2, Dialog::where('conversation_id', $conversation->id)->count());
-        $this->assertDatabaseHas('dialogs', ['conversation_id' => $conversation->id, 'personality_id' => 0, 'user_id' => null]);
+        $this->assertSame(1, $this->repliesTo($dialog)->count());
+        $this->assertSame('Good', $this->repliesTo($dialog)->first()->message);
+    }
+
+    public function test_transient_openai_error_is_rethrown_and_final_failure_posts_one_error(): void
+    {
+        config(['personalities.model' => 'test-model-j']);
+        $conversation = $this->conversation();
+        $dialog = $this->userMessage($conversation);
+        OpenAI::fake([new RateLimitException(new Response(429))]);
+        $job = new SendConversationToInstructor($conversation, $conversation->user_id, $dialog->id);
+
+        try {
+            $job->handle();
+            $this->fail('Transient error should propagate so the queue retries.');
+        } catch (RateLimitException $e) {
+            $this->assertSame(0, $this->repliesTo($dialog)->count());
+        }
+
+        $job->failed(new RateLimitException(new Response(429)));
+        $job->failed(new RateLimitException(new Response(429)));
+
+        $this->assertSame(1, $this->repliesTo($dialog)->count());
+        $this->assertSame('There was an issue with the OpenAI API. Please try again later.', $this->repliesTo($dialog)->first()->message);
+    }
+
+    public function test_chat_only_polls_while_a_user_message_is_pending(): void
+    {
+        $conversation = $this->conversation();
+        $insight = $conversation->insight;
+        $personality = ['name' => 'X', 'avatarUrl' => ''];
+
+        $dialog = $this->userMessage($conversation);
+        \Livewire\Livewire::test(\App\Livewire\QuestionInsightsConversation::class, ['personality' => $personality, 'insight' => $insight])
+            ->assertSeeHtml('wire:poll');
+
+        Dialog::create(['conversation_id' => $conversation->id, 'personality_id' => 0, 'in_reply_to_dialog_id' => $dialog->id, 'message' => 'error']);
+        \Livewire\Livewire::test(\App\Livewire\QuestionInsightsConversation::class, ['personality' => $personality, 'insight' => $insight])
+            ->assertDontSeeHtml('wire:poll');
     }
 }
