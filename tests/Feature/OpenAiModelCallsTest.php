@@ -256,18 +256,14 @@ class OpenAiModelCallsTest extends TestCase
         $this->assertSame('There was an issue with the OpenAI API. Please try again later.', $this->repliesTo($dialog)->first()->message);
     }
 
-    public function test_chat_only_polls_while_a_user_message_is_pending(): void
+    public function test_chat_always_polls_so_late_replies_appear(): void
     {
         $conversation = $this->conversation();
-        $insight = $conversation->insight;
         $personality = ['name' => 'X', 'avatarUrl' => ''];
-
         $dialog = $this->userMessage($conversation);
-        \Livewire\Livewire::test(\App\Livewire\QuestionInsightsConversation::class, ['personality' => $personality, 'insight' => $insight])
-            ->assertSeeHtml('wire:poll');
+        Dialog::create(['conversation_id' => $conversation->id, 'personality_id' => 0, 'in_reply_to_dialog_id' => $dialog->id, 'message' => 'answered']);
 
-        Dialog::create(['conversation_id' => $conversation->id, 'personality_id' => 0, 'in_reply_to_dialog_id' => $dialog->id, 'message' => 'error']);
-        \Livewire\Livewire::test(\App\Livewire\QuestionInsightsConversation::class, ['personality' => $personality, 'insight' => $insight])
-            ->assertDontSeeHtml('wire:poll');
+        \Livewire\Livewire::test(\App\Livewire\QuestionInsightsConversation::class, ['personality' => $personality, 'insight' => $conversation->insight])
+            ->assertSeeHtml('wire:poll.visible');
     }
 }
