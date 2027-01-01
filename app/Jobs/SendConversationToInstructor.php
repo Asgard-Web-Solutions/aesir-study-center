@@ -9,6 +9,8 @@ use App\Models\Conversation;
 use App\Models\Dialog;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Throwable;
 use App\Models\User;
 use Carbon\Carbon;
 use OpenAI\Laravel\Facades\OpenAI;
@@ -21,15 +23,69 @@ class SendConversationToInstructor implements ShouldQueue
 
     public ?User $user = null;
 
+    // Cloud Flex queues cut jobs off at 90s and deliver at least once.
+    public int $timeout = 60;
+
+    public int $tries = 3;
+
+    public function backoff(): array
+    {
+        return [10, 30];
+    }
+
     /**
      * Create a new job instance.
      */
     public function __construct(
         public Conversation $conversation,
         $userid,
+        public ?int $triggerDialogId = null,
     )
     {
         $this->user = User::find($userid);
+    }
+
+    /**
+     * One run per user message at a time, so a duplicate delivery waits
+     * for (and then sees) the first run's reply.
+     */
+    public function middleware(): array
+    {
+        return [
+            (new WithoutOverlapping('instructor-reply-' . $this->conversation->id . '-' . ($this->triggerDialogId ?? 'x')))
+                ->releaseAfter(10)
+                ->expireAfter(90),
+        ];
+    }
+
+    /**
+     * A reply exists once any dialog newer than the user's message exists.
+     */
+    private function alreadyReplied(): bool
+    {
+        if ($this->triggerDialogId === null) {
+            return false;
+        }
+
+        return Dialog::where('conversation_id', $this->conversation->id)
+            ->where('id', '>', $this->triggerDialogId)
+            ->exists();
+    }
+
+    /**
+     * Called when retries are exhausted: leave an error reply, not a dangling spinner.
+     */
+    public function failed(?Throwable $exception): void
+    {
+        if ($this->alreadyReplied()) {
+            return;
+        }
+
+        Dialog::create([
+            'conversation_id' => $this->conversation->id,
+            'personality_id' => 0,
+            'message' => 'An unexpected error occurred. Please try sending your message again.',
+        ]);
     }
 
     /**
@@ -37,6 +93,10 @@ class SendConversationToInstructor implements ShouldQueue
      */
     public function handle(): void
     {
+        if ($this->alreadyReplied()) {
+            return;
+        }
+
         $personality = GetAIPersonality::execute($this->conversation->insight->ai_generated);
         $question = $this->conversation->insight->question;
         $answers = FormatAnswersForAI::execute($question);

@@ -65,7 +65,7 @@ class QuestionInsightsConversation extends Component
             'message' => $text,
         ]);
 
-        SendConversationToInstructor::dispatch($conversation, auth()->id());
+        SendConversationToInstructor::dispatch($conversation, auth()->id(), $dialog->id);
         // SendConversationToInstructor::dispatchAfterResponse($conversation);
         // $this->callInstructor($conversation);
         $this->dispatch('refresh-the-component');

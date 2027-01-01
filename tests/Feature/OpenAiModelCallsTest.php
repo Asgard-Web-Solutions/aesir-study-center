@@ -132,4 +132,44 @@ class OpenAiModelCallsTest extends TestCase
             $this->assertSame('There was an issue with the OpenAI API. Please try again later.', $result['error']);
         }
     }
+
+    public function test_instructor_job_is_queued_with_flex_safe_settings(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        $conversation = $this->conversation();
+        $dialog = Dialog::create(['conversation_id' => $conversation->id, 'personality_id' => 0, 'user_id' => $conversation->user_id, 'message' => 'Hi']);
+
+        SendConversationToInstructor::dispatch($conversation, $conversation->user_id, $dialog->id);
+
+        \Illuminate\Support\Facades\Queue::assertPushed(SendConversationToInstructor::class, function ($job) use ($dialog) {
+            return $job->triggerDialogId === $dialog->id && $job->timeout < 90 && $job->tries > 1;
+        });
+    }
+
+    public function test_duplicate_delivery_stores_only_one_reply(): void
+    {
+        config(['personalities.model' => 'test-model-f']);
+        $conversation = $this->conversation();
+        $dialog = Dialog::create(['conversation_id' => $conversation->id, 'personality_id' => 0, 'user_id' => $conversation->user_id, 'message' => 'Hi']);
+        OpenAI::fake([$this->fakeReply('Only once'), $this->fakeReply('Second')]);
+
+        (new SendConversationToInstructor($conversation, $conversation->user_id, $dialog->id))->handle();
+        (new SendConversationToInstructor($conversation, $conversation->user_id, $dialog->id))->handle();
+
+        $this->assertSame(1, Dialog::where('conversation_id', $conversation->id)->where('message', 'Only once')->count());
+        $this->assertSame(2, Dialog::where('conversation_id', $conversation->id)->count());
+    }
+
+    public function test_failed_job_leaves_an_error_reply_once(): void
+    {
+        $conversation = $this->conversation();
+        $dialog = Dialog::create(['conversation_id' => $conversation->id, 'personality_id' => 0, 'user_id' => $conversation->user_id, 'message' => 'Hi']);
+        $job = new SendConversationToInstructor($conversation, $conversation->user_id, $dialog->id);
+
+        $job->failed(new \RuntimeException('boom'));
+        $job->failed(new \RuntimeException('boom'));
+
+        $this->assertSame(2, Dialog::where('conversation_id', $conversation->id)->count());
+        $this->assertDatabaseHas('dialogs', ['conversation_id' => $conversation->id, 'personality_id' => 0, 'user_id' => null]);
+    }
 }
