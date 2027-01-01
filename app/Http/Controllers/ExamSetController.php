@@ -180,7 +180,8 @@ class ExamSetController extends Controller
 
         $request->validate([
             'question' => 'required|string',
-            'answers.*' => 'required|string|nullable',
+            'answers' => 'required|array',
+            'answers.*' => 'nullable|string',
             'correct*' => 'sometimes',
             'lesson_id' => 'nullable|integer|exists:lessons,id',
         ]);

@@ -10,8 +10,8 @@ The Laravel Boost guidelines are specifically curated by Laravel maintainers for
 This application is a Laravel application and its main Laravel ecosystems package & versions are below. You are an expert with them all. Ensure you abide by these specific packages & versions.
 
 - php - 8.4.11
-- laravel/cashier (CASHIER) - v15
-- laravel/framework (LARAVEL) - v11
+- laravel/cashier (CASHIER) - v16
+- laravel/framework (LARAVEL) - v12
 - laravel/pennant (PENNANT) - v1
 - laravel/prompts (PROMPTS) - v0
 - laravel/pulse (PULSE) - v1

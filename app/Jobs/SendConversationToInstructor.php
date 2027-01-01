@@ -125,7 +125,7 @@ class SendConversationToInstructor implements ShouldQueue
                 'success' => true,
                 'data' => $result->choices[0]->message->content,
             ];
-        } catch (\OpenAI\Exceptions\ErrorException $e) {
+        } catch (\OpenAI\Exceptions\ErrorException|\OpenAI\Exceptions\RateLimitException|\OpenAI\Exceptions\ServerException $e) {
             logger()->error('OpenAI API Error: ' . $e->getMessage());
             return [
                 'success' => false,

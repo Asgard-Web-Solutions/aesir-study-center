@@ -117,6 +117,26 @@ class ExamSetControllerTest extends TestCase
         $response->assertSessionHas('warning');
     }
 
+    /** @test */
+    public function adding_a_question_succeeds_with_only_some_answers_filled(): void
+    {
+        $user = $this->CreateUserAndAuthenticate();
+        $exam = $this->CreateSet(['user_id' => $user->id]);
+
+        $response = $this->post(route('exam.add', $exam), [
+            'question' => 'Partial answers question',
+            'answers' => ['First answer', 'Second answer', null, null],
+            'correct' => [0 => 1],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('questions', ['text' => 'Partial answers question']);
+        $this->assertDatabaseHas('answers', ['text' => 'First answer', 'correct' => 1]);
+        $this->assertDatabaseHas('answers', ['text' => 'Second answer', 'correct' => 0]);
+        $question = \App\Models\Question::where('text', 'Partial answers question')->first();
+        $this->assertSame(2, $question->answers()->count());
+    }
+
     public static function dataProviderExamPages()
     {
         /**
