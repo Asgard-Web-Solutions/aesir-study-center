@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Log;
 use Laravel\Pennant\Feature;
 use Rahul900day\Captcha\Facades\Captcha;
 use Tests\TestCase;
@@ -30,6 +30,10 @@ class RegistrationProtectionTest extends TestCase
         };
 
         try {
+            unset($_ENV['FEATURE_FLAG_CAPTCHA'], $_SERVER['FEATURE_FLAG_CAPTCHA']);
+            putenv('FEATURE_FLAG_CAPTCHA');
+            \Illuminate\Support\Env::getRepository()->clear('FEATURE_FLAG_CAPTCHA');
+
             $this->assertTrue($load('production'));
             $this->assertFalse($load('testing'));
         } finally {
@@ -72,7 +76,7 @@ class RegistrationProtectionTest extends TestCase
         Feature::deactivate('captcha');
 
         $this->post('/register', $this->payload(['website_url' => 'http://spam.example']))
-            ->assertSessionHasErrors('website_url');
+            ->assertSessionHasErrors(['website_url' => 'We could not process your registration. Please try again.']);
         $this->assertDatabaseCount('users', 0);
     }
 
@@ -83,10 +87,45 @@ class RegistrationProtectionTest extends TestCase
         $this->get('/register')->assertOk()->assertSee('name="website_url"', false);
     }
 
+    public function test_register_page_renders_turnstile_only_when_flag_on(): void
+    {
+        config(['captcha.sitekey' => 'site', 'captcha.secret' => 'secret']);
+
+        Feature::activate('captcha');
+        $this->get('/register')->assertOk()->assertSee('cf-turnstile', false);
+
+        Feature::deactivate('captcha');
+        $this->get('/register')->assertOk()->assertDontSee('cf-turnstile', false);
+    }
+
+    public function test_missing_captcha_keys_are_logged_when_flag_on(): void
+    {
+        config(['captcha.sitekey' => '', 'captcha.secret' => '']);
+        Log::spy();
+
+        Feature::activate('captcha');
+        $this->get('/register')->assertOk();
+
+        Log::shouldHaveReceived('error')->once();
+    }
+
+    public function test_no_error_logged_when_keys_set_or_flag_off(): void
+    {
+        Log::spy();
+
+        Feature::deactivate('captcha');
+        $this->get('/register')->assertOk();
+
+        config(['captcha.sitekey' => 'site', 'captcha.secret' => 'secret']);
+        Feature::activate('captcha');
+        $this->get('/register')->assertOk();
+
+        Log::shouldNotHaveReceived('error');
+    }
+
     public function test_registration_is_rate_limited_per_ip(): void
     {
         Feature::deactivate('captcha');
-        RateLimiter::clear('127.0.0.1');
 
         for ($i = 0; $i < 5; $i++) {
             $this->post('/register', $this->payload(['website_url' => 'x']))->assertStatus(302);
@@ -94,5 +133,10 @@ class RegistrationProtectionTest extends TestCase
 
         $this->post('/register', $this->payload())->assertStatus(429);
         $this->assertSame(0, User::count());
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+            ->post('/register', $this->payload())
+            ->assertStatus(302);
+        $this->assertSame(1, User::count());
     }
 }

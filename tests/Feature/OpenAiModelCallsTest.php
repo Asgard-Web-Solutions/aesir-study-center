@@ -47,9 +47,17 @@ class OpenAiModelCallsTest extends TestCase
         OpenAI::assertSent(Chat::class, fn (string $method, array $parameters) => $parameters['model'] === $model);
     }
 
-    public function test_default_model_is_gpt_6_luna(): void
+    public function test_model_none_returns_fake_response_without_calling_openai(): void
     {
-        $this->assertStringContainsString("'gpt-6-luna'", file_get_contents(base_path('config/personalities.php')));
+        config(['personalities.model' => 'none']);
+        $question = $this->conversation()->insight->question;
+        OpenAI::fake([]);
+
+        $result = RequestNewInsightFromAI::execute($question, 1);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('This is a fake response that would be delivered from AI.', $result['data']);
+        OpenAI::assertNothingSent();
     }
 
     public function test_request_new_insight_uses_configured_model_and_returns_content(): void

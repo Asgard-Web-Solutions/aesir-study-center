@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Hash;
 use Rahul900day\Captcha\Facades\Captcha;
 use Rahul900day\Captcha\Rules\Captcha as CaptchaRule;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Log;
 use Laravel\Pennant\Feature;
 
 class RegisterController extends Controller
@@ -46,6 +47,18 @@ class RegisterController extends Controller
     }
 
     /**
+     * Show the registration form, reporting a misconfigured captcha.
+     */
+    public function showRegistrationForm()
+    {
+        if (Feature::active('captcha') && (! config('captcha.sitekey') || ! config('captcha.secret'))) {
+            Log::error('Registration captcha is enabled but CAPTCHA_SITE_KEY or CAPTCHA_SECRET_KEY is empty; sign-ups will fail.');
+        }
+
+        return view('auth.register');
+    }
+
+    /**
      * Get a validator for an incoming registration request.
      */
     protected function validator(array $data): \Illuminate\Contracts\Validation\Validator
@@ -65,7 +78,9 @@ class RegisterController extends Controller
             ];
         }
 
-        return Validator::make($data, $validationRules);
+        return Validator::make($data, $validationRules, [
+            'website_url.prohibited' => 'We could not process your registration. Please try again.',
+        ]);
     }
 
     /**
