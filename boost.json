@@ -1,13 +1,22 @@
 {
     "agents": [
-        "copilot"
+        "copilot",
+        "claude_code"
     ],
+    "cloud": true,
     "guidelines": true,
     "herd_mcp": false,
     "mcp": true,
+    "nightwatch": false,
     "sail": false,
     "skills": [
+        "infer-conventions",
+        "deploying-to-cloud",
+        "cashier-stripe-development",
+        "laravel-best-practices",
+        "testing-best-practices",
         "pennant-development",
+        "pulse-development",
         "fluxui-development",
         "tailwindcss-development"
     ]
