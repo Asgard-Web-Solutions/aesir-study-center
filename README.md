@@ -7,7 +7,4 @@ This is a quick website that I threw together to allow me to study for various u
 * add your database information to .env
 * composer update
 * run php artisan key:generate
-* php artisan voyager:install
-* Register an account
-* php artisan voyager:admin <your registered email address>
-* You should see the Manage Exams link at the top of the page now
+* Make your account an admin (set is_admin on your user) to see the Manage Exams link

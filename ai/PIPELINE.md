@@ -4,7 +4,7 @@
 
 `php artisan test`
 
-Note: this needs `composer install`, which needs Flux Pro composer credentials (`livewire/flux-pro` from `https://composer.fluxui.dev`). On the setup machine (2026-12-31) no `flux-pro` http-basic credential is configured in the global Composer config, and `composer install --dry-run` reports that `composer.lock` is out of date with `composer.json` (`laravel/boost` missing from the lock). The test command was therefore not verified at setup time. Slice 1 moves Flux Pro auth to environment variables; until the maintainer provides them, tests cannot be run locally.
+Note: this needs `composer install`, which needs Flux Pro composer credentials (`livewire/flux-pro` from `https://composer.fluxui.dev`) in the Composer global config, or supplied through environment variables (see Laravel Cloud config below). `phpunit.xml` carries a test-only `APP_KEY` and uses in-memory sqlite. Some feature tests need the Vite build (`npm ci && npm run build`) to exist in `public/build`.
 
 ## CI Check Name
 
@@ -29,3 +29,15 @@ The pipeline never performs these; issues covering them are HITL:
 - Stripe dashboard changes (webhook URL, keys)
 - Forge server changes
 - Deleting data (databases, servers, dumps)
+
+## Laravel Cloud configuration (PRD #390)
+
+Set these in the Cloud environment; nothing below is hard-coded in the repo and no real values belong in git.
+
+- **Flux Pro auth**: add environment variables `FLUX_USERNAME` (licence e-mail) and `FLUX_LICENSE_KEY`, then either
+  - start the build command with `composer config http-basic.composer.fluxui.dev "$FLUX_USERNAME" "$FLUX_LICENSE_KEY"` before `composer install`, or
+  - set one `COMPOSER_AUTH` variable containing `{"http-basic":{"composer.fluxui.dev":{"username":"<email>","password":"<licence key>"}}}`, which needs no build-command change.
+- **Logging**: set `LOG_CHANNEL=stderr` (Cloud collects stderr). Local default stays `stack`/`single`.
+- **Sessions and cache**: `SESSION_DRIVER=database` and `CACHE_STORE=database` (the `.env.example` defaults). The `sessions`, `cache` and `cache_locks` tables come from the migrations, so run `php artisan migrate --force` on deploy.
+- **Proxies**: `bootstrap/app.php` trusts all proxies (`trustProxies(at: '*')`) because Cloud terminates TLS at its edge.
+- **Dev tooling**: `laravel/boost` was removed from `require-dev` in #391 because `^2` requires Laravel 12 and the `1.x` line is blocked by security advisories; re-add `laravel/boost:^2` after the Laravel 12 bump (#392).

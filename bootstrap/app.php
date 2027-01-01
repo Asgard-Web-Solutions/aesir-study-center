@@ -18,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(AppServiceProvider::HOME);
 
+        // Laravel Cloud terminates TLS at its edge; trust its proxies so URLs, HTTPS and client IPs resolve correctly.
+        $middleware->trustProxies(at: '*');
+
         $middleware->throttleApi();
     })
     ->withExceptions(function (Exceptions $exceptions) {
