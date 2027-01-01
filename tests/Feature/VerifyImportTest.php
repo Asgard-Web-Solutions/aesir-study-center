@@ -83,4 +83,42 @@ class VerifyImportTest extends TestCase
             ->expectsOutputToContain('CHECKSUM MISMATCH users')
             ->assertExitCode(1);
     }
+
+    public function test_empty_source_fails(): void
+    {
+        $this->artisan('app:verify-import', ['--source' => 'verify_source'])
+            ->expectsOutputToContain('Source users table is empty')
+            ->assertExitCode(1);
+    }
+
+    public function test_source_without_tables_fails(): void
+    {
+        config(['database.connections.bare_source' => [
+            'driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => false,
+        ]]);
+
+        $this->artisan('app:verify-import', ['--source' => 'bare_source'])
+            ->expectsOutputToContain('has no tables')
+            ->assertExitCode(1);
+    }
+
+    public function test_same_database_is_refused(): void
+    {
+        config(['database.connections.mysql_source' => ['driver' => 'mysql', 'host' => 'h', 'port' => '1', 'database' => 'd']]);
+        config(['database.connections.mysql_target' => ['driver' => 'mysql', 'host' => 'h', 'port' => 1, 'database' => 'd']]);
+
+        $this->artisan('app:verify-import', ['--source' => 'mysql_source', '--target' => 'mysql_target'])
+            ->expectsOutputToContain('are the same database')
+            ->assertExitCode(1);
+    }
+
+    public function test_column_missing_in_target_is_detected(): void
+    {
+        $this->seedBoth();
+        DB::connection('verify_source')->statement('ALTER TABLE users ADD COLUMN extra_col VARCHAR(10) NULL');
+
+        $this->artisan('app:verify-import', ['--source' => 'verify_source'])
+            ->expectsOutputToContain('COLUMNS MISSING in target users: extra_col')
+            ->assertExitCode(1);
+    }
 }

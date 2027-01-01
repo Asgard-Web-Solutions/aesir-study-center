@@ -38,6 +38,20 @@ class PurgeSpamUsersTest extends TestCase
         $this->assertDatabaseMissing('features', ['name' => 'captcha']);
     }
 
+    public function test_test_question_rows_of_deleted_users_tests_are_removed(): void
+    {
+        $spam = $this->spam();
+        $keeper = $this->CreateUser();
+        $mine = DB::table('tests')->insertGetId(['user_id' => $spam->id, 'set_id' => 1, 'result' => 1, 'num_questions' => 1]);
+        $theirs = DB::table('tests')->insertGetId(['user_id' => $keeper->id, 'set_id' => 1, 'result' => 1, 'num_questions' => 1]);
+        DB::table('test_question')->insert([['test_id' => $mine, 'question_id' => 1, 'result' => 1], ['test_id' => $theirs, 'question_id' => 1, 'result' => 1]]);
+
+        $this->purge();
+
+        $this->assertDatabaseMissing('test_question', ['test_id' => $mine]);
+        $this->assertDatabaseHas('test_question', ['test_id' => $theirs]);
+    }
+
     public function test_verified_user_is_kept(): void
     {
         $user = $this->spam(['email_verified_at' => now()->subDays(50)]);

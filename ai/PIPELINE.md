@@ -23,7 +23,7 @@ If a container flakes on first start, remove it and retry once. `VerifyImportTes
 
 Production is MySQL 8.0.26 and Cloud is MySQL 8.4, so the import is a native dump and restore, not a row copier, followed by `app:verify-import` and then the spam purge on the target. Forge is only ever read (dump) and never modified.
 
-1. Dump the source (flags matter: consistent snapshot, no tablespace privilege needed, no GTID statements that a managed target rejects, utf8mb4):
+1. At cutover only, first freeze writes on Forge (maintainer step, e.g. `php artisan down` on the Forge site) so the final dump is complete. Then dump the source (flags matter: consistent snapshot, no tablespace privilege needed, no GTID statements that a managed target rejects, utf8mb4):
    `mysqldump --single-transaction --routines --no-tablespaces --set-gtid-purged=OFF --default-character-set=utf8mb4 -h <host> -u <user> -p <database> > acolyte.sql`
 2. Rehearsal source: `docker run -d --name asc-mysql80 -e MYSQL_ROOT_PASSWORD=throwaway -e MYSQL_DATABASE=source -p 127.0.0.1:53308:3306 mysql:8.0`, then restore with `mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 53308 -u root -p source < acolyte.sql`. Set `SOURCE_DB_HOST=127.0.0.1 SOURCE_DB_PORT=53308 SOURCE_DB_DATABASE=source SOURCE_DB_USERNAME=root SOURCE_DB_PASSWORD=<throwaway>` (read by the `mysql_source` connection in `config/database.php`).
 3. Optional: count the spam on the source before restoring. Point the default connection at the source database (`DB_DATABASE=source` plus the matching host/port/user) and run `php artisan app:purge-spam-users --dry-run`. The dry run deletes nothing. Alternatively skip this and read the dry run on the target in step 6.

@@ -90,7 +90,7 @@ class PurgeSpamUsers extends Command
     /**
      * Every table referencing users, handled explicitly (several have no FK):
      * dialogs, conversations, credit_histories, credits, tests, user_question,
-     * exam_practices, exam_records (FK cascade, also done here incl. soft
+     * test_question (via tests), exam_practices, exam_records (FK cascade, also done here incl. soft
      * deleted rows), sessions, password_reset_tokens (by email), Pennant
      * features (by scope) and per-user Pulse rows. exam_sessions, subscriptions,
      * sets, insights and orders are guaranteed empty for these users.
@@ -100,6 +100,10 @@ class PurgeSpamUsers extends Command
         $conversationIds = DB::table('conversations')->whereIn('user_id', $ids)->pluck('id')->all();
         DB::table('dialogs')->where(fn ($q) => $q->whereIn('user_id', $ids)->orWhereIn('conversation_id', $conversationIds))->delete();
         DB::table('conversations')->whereIn('id', $conversationIds)->delete();
+
+        // test_question has no user_id or FK: it is keyed by the tests being deleted.
+        $testIds = DB::table('tests')->whereIn('user_id', $ids)->pluck('id')->all();
+        DB::table('test_question')->whereIn('test_id', $testIds)->delete();
 
         foreach (['credit_histories', 'credits', 'tests', 'user_question', 'exam_practices', 'exam_records'] as $table) {
             DB::table($table)->whereIn('user_id', $ids)->delete();

@@ -24,10 +24,34 @@ class VerifyImport extends Command
         $target = $this->option('target') ?: config('database.default');
         $skip = array_filter(explode(',', (string) $this->option('skip')));
 
+        if ($this->sameDatabase($source, $target)) {
+            $this->error("Refusing to run: source '{$source}' and target '{$target}' are the same database.");
+
+            return self::FAILURE;
+        }
+
         $sourceTables = Schema::connection($source)->getTables();
         $targetTables = Schema::connection($target)->getTables();
         $sourceTables = $this->tableNames($source, $sourceTables);
         $targetTables = $this->tableNames($target, $targetTables);
+
+        if ($sourceTables === []) {
+            $this->error("Source '{$source}' has no tables; check the SOURCE_DB_* settings.");
+
+            return self::FAILURE;
+        }
+        foreach (['users', 'products'] as $required) {
+            if (! in_array($required, $sourceTables, true)) {
+                $this->error("Source is missing the required table: {$required}");
+
+                return self::FAILURE;
+            }
+        }
+        if (DB::connection($source)->table('users')->doesntExist()) {
+            $this->error('Source users table is empty; refusing to report a match.');
+
+            return self::FAILURE;
+        }
 
         $failures = 0;
 
@@ -52,10 +76,15 @@ class VerifyImport extends Command
                 continue;
             }
 
-            $columns = array_values(array_intersect(
-                Schema::connection($source)->getColumnListing($table),
-                Schema::connection($target)->getColumnListing($table),
-            ));
+            $sourceColumns = Schema::connection($source)->getColumnListing($table);
+            $missingColumns = array_diff($sourceColumns, Schema::connection($target)->getColumnListing($table));
+            if ($missingColumns) {
+                $this->error("COLUMNS MISSING in target {$table}: ".implode(', ', $missingColumns));
+                $failures++;
+
+                continue;
+            }
+            $columns = array_values($sourceColumns);
             sort($columns);
 
             if ($this->checksum($source, $table, $columns) !== $this->checksum($target, $table, $columns)) {
@@ -105,6 +134,27 @@ class VerifyImport extends Command
         }
 
         return $failures;
+    }
+
+    private function sameDatabase(string $source, string $target): bool
+    {
+        if ($source === $target) {
+            return true;
+        }
+
+        $a = config("database.connections.{$source}");
+        $b = config("database.connections.{$target}");
+
+        if (($a['driver'] ?? null) !== ($b['driver'] ?? null)) {
+            return false;
+        }
+        if (($a['driver'] ?? null) === 'sqlite') {
+            return $a['database'] !== ':memory:' && $a['database'] === $b['database'];
+        }
+
+        return ($a['host'] ?? null) == ($b['host'] ?? null)
+            && (string) ($a['port'] ?? '') === (string) ($b['port'] ?? '')
+            && ($a['database'] ?? null) === ($b['database'] ?? null);
     }
 
     /** Table names of the connection's own database (MySQL lists every schema on the server). */
