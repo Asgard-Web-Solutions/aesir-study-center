@@ -6,6 +6,33 @@
 
 Note: this needs `composer install`, which needs Flux Pro composer credentials (`livewire/flux-pro` from `https://composer.fluxui.dev`) in the Composer global config, or supplied through environment variables (see Laravel Cloud config below). `phpunit.xml` carries a test-only `APP_KEY` and uses in-memory sqlite. Run `npm ci && npm run build` first: many feature tests render views that need the Vite manifest in `public/build`.
 
+### MySQL 8.4 test run (issue #397)
+
+Cloud runs MySQL 8.4. `phpunit.mysql.xml` is the same suite pointed at a throwaway MySQL (defaults: 127.0.0.1:53306, database `app_test`, root/`throwaway`). The `mysql:8.4` image is multi-arch, so it runs native on Apple silicon:
+
+```
+docker run -d --name asc-mysql84 -e MYSQL_ROOT_PASSWORD=throwaway -e MYSQL_DATABASE=app_test -p 127.0.0.1:53306:3306 mysql:8.4
+# wait until `docker exec asc-mysql84 mysqladmin ping -uroot -pthrowaway` answers, then:
+php vendor/bin/phpunit -c phpunit.mysql.xml
+docker rm -f asc-mysql84
+```
+
+If a container flakes on first start, remove it and retry once. `VerifyImportTest` creates a second database `app_test_source` on the same server when the suite runs on MySQL.
+
+## Data import and rehearsal (PRD #390, issues #396 and #397)
+
+Production is MySQL 8.0.26 and Cloud is MySQL 8.4, so the import is a native dump and restore, not a row copier, followed by `app:verify-import` and then the spam purge on the target. Forge is only ever read (dump) and never modified.
+
+1. Dump the source (flags matter: consistent snapshot, no tablespace privilege needed, no GTID statements that a managed target rejects, utf8mb4):
+   `mysqldump --single-transaction --routines --no-tablespaces --set-gtid-purged=OFF --default-character-set=utf8mb4 -h <host> -u <user> -p <database> > acolyte.sql`
+2. Rehearsal source: `docker run -d --name asc-mysql80 -e MYSQL_ROOT_PASSWORD=throwaway -e MYSQL_DATABASE=source -p 127.0.0.1:53308:3306 mysql:8.0`, then restore with `mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 53308 -u root -p source < acolyte.sql`. Set `SOURCE_DB_HOST=127.0.0.1 SOURCE_DB_PORT=53308 SOURCE_DB_DATABASE=source SOURCE_DB_USERNAME=root SOURCE_DB_PASSWORD=<throwaway>` (read by the `mysql_source` connection in `config/database.php`).
+3. Count the spam before touching the target: `DB_DATABASE=source ... php artisan app:purge-spam-users --dry-run` (point the default connection at the source, or run step 6 on the target and read its dry run; the dry run deletes nothing).
+4. Restore the same dump into the target (a mysql:8.4 container for rehearsal, the Cloud database at cutover). Do not run `migrate:fresh`; the dump contains the schema and the `migrations` table.
+5. Verify before purging: `php artisan app:verify-import --source=mysql_source`. It compares table lists, row counts, an order-independent md5 of each table's common columns, and the `products` Stripe ids explicitly. `sessions`, `cache`, `cache_locks`, `jobs`, `failed_jobs`, `features` and `pulse_*` are compared by existence only (volatile; override with `--skip=`). Exit code is non-zero on any mismatch.
+6. Purge on the target: `php artisan app:purge-spam-users --dry-run`, review the count and the skipped users, then `php artisan app:purge-spam-users --force`. Rule: unverified, no exam sessions, no subscriptions, older than 30 days, not an admin; users that own sets, insights or orders are skipped and reported.
+7. Apply pending migrations and reset the captcha flag: `php artisan migrate --force && php artisan pennant:purge captcha`.
+8. Smoke-test the app, then tear the scratch containers down (`docker rm -f asc-mysql80 asc-mysql84`). Repeat the whole sequence at cutover with a fresh dump.
+
 ## CI Check Name
 
 none

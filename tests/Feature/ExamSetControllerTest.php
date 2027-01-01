@@ -113,7 +113,7 @@ class ExamSetControllerTest extends TestCase
             'text' => $data['question'],
         ]);
 
-        $this->assertDatabaseMissing('test_question', $verifyData);
+        $this->assertDatabaseMissing('questions', $verifyData);
         $response->assertSessionHas('warning');
     }
 
