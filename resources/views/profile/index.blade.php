@@ -19,7 +19,7 @@
                         <x-help.text>Go on over to <a href="https://gravatar.com/" class="link link-accent" target="_blank">Gravatar.com</a> and create your <x-help.highlight color="info">free account</x-help.highlight>.</x-help.text>
                         <x-help.text>Make sure that you use the <x-help.highlight color="info">same email address</x-help.highlight> that you use at Acolyte Academy, and that's it!</x-help.text>
                         <x-help.text>Note that we only allow <x-help.highlight color="accent">G</x-help.highlight> and <x-help.highlight color="accent">PG</x-help.highlight> rated avatars at the academy.</x-help.text>
-                        <x-help.text>If you have any questions, reach out to us at the <x-page.communitylink>Community Forums</x-page.communitylink>!</x-help.text>
+                        <x-help.text>If you have any questions, reach out to us at the <x-page.communitylink>Community Discord</x-page.communitylink>!</x-help.text>
                     </x-help.box>
                 </div>
             </div>

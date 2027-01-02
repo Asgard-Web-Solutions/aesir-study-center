@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ReleaseNotes\GetReleaseNotes;
 use App\Actions\User\ApplyProductToUser;
 use App\Enums\OrderStatus;
 use App\Models\Order;
@@ -72,6 +73,11 @@ class HomeController extends Controller
     public function tos(): View
     {
         return view('home.terms-of-service');
+    }
+
+    public function whatsNew(): View
+    {
+        return view('home.whats-new', ['releaseNotes' => GetReleaseNotes::execute()]);
     }
 
     public function pricing(): View
