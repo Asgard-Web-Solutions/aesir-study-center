@@ -43,9 +43,9 @@ none
 
 ## Base Branch
 
-`cloud-move`
+`master`
 
-PRD work targets `cloud-move`, never `master`. Nothing may be committed, pushed or merged to `master` by the pipeline; merging `cloud-move` into `master` is a maintainer-approved cutover step. `develop` is retired.
+PRD work goes to `master` through pull requests only. `master` deploys to production on Laravel Cloud (push to deploy), so the pipeline never commits, pushes or merges to it; the maintainer merges every PR.
 
 ## Maintainer-Only Steps
 
