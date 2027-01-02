@@ -4,7 +4,8 @@
 
     <x-card.main title="What's New">
         @forelse ($releaseNotes as $note)
-            <x-card.mini title="{{ $note['title'] }}">
+            {{-- Unescaped on purpose: x-card.mini escapes the title itself. --}}
+            <x-card.mini title="{!! $note['title'] !!}">
                 <x-text.dim>{{ $note['date']->format('F j, Y') }}</x-text.dim>
                 <div id="markdown" class="w-full">{!! $note['html'] !!}</div>
             </x-card.mini>

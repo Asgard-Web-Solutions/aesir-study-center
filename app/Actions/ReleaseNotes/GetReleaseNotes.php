@@ -6,6 +6,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use UnexpectedValueException;
 
 class GetReleaseNotes
 {
@@ -26,21 +27,40 @@ class GetReleaseNotes
 
         return collect(File::glob($pattern))
             ->sortDesc()
-            ->map(function (string $path): array {
-                $filename = basename($path, '.md');
-                $body = File::get($path);
-                $title = Str::headline(substr($filename, 11));
-
-                if (preg_match('/\A---\R\s*title:\s*(.+?)\s*\R---\R(.*)\z/s', $body, $matches)) {
-                    [, $title, $body] = $matches;
-                }
-
-                return [
-                    'date' => Carbon::createFromFormat('Y-m-d', substr($filename, 0, 10)),
-                    'title' => $title,
-                    'html' => Str::markdown($body),
-                ];
-            })
+            ->map(fn (string $path): ?array => self::parse($path))
+            ->filter()
             ->values();
+    }
+
+    /**
+     * @return array{date: Carbon, title: string, html: string}|null
+     */
+    private static function parse(string $path): ?array
+    {
+        $filename = basename($path, '.md');
+        [$year, $month, $day] = array_map('intval', explode('-', $filename));
+
+        if (! checkdate($month, $day, $year)) {
+            report(new UnexpectedValueException("Release note {$filename} has an impossible date and was skipped."));
+
+            return null;
+        }
+
+        $body = str_replace("\r\n", "\n", Str::chopStart(File::get($path), "\u{FEFF}"));
+        $title = Str::headline(substr($filename, 11));
+
+        if (preg_match('/\A---[ \t]*\n(.*?)^---[ \t]*$(.*)\z/ms', $body, $matches)) {
+            [, $frontMatter, $body] = $matches;
+
+            if (preg_match('/^title:[ \t]*(.*\S)/m', $frontMatter, $line)) {
+                $title = preg_replace('/\A(["\'])(.*)\1\z/', '$2', $line[1]);
+            }
+        }
+
+        return [
+            'date' => Carbon::create($year, $month, $day),
+            'title' => $title,
+            'html' => Str::markdown($body),
+        ];
     }
 }
