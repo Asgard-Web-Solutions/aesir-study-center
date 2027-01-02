@@ -47,17 +47,8 @@ class AppServiceProvider extends ServiceProvider
             'avatar' => $user->gravatarUrl(),
         ]);
 
-        Feature::define('flash-cards', function () {
-            if (app()->environment(['local', 'testing'])) {
-                return true;
-            }
-
-            if (env('FEATURE_FLAG_FLASH_CARDS')) {
-                return true;
-            }
-
-            return false;
-        });
+        // Read flags from config, never env(): env() returns null once config is cached.
+        Feature::define('flash-cards', fn () => (bool) config('features.flash_cards'));
 
         Feature::define('profile-test-manager', function () {
             if (app()->environment(['local', 'testing'])) {
@@ -71,17 +62,7 @@ class AppServiceProvider extends ServiceProvider
             return false;
         });
 
-        Feature::define('mage-upgrade', function () {
-            if (app()->environment(['local', 'testing'])) {
-                return true;
-            }
-
-            if (env('FEATURE_FLAG_MAGE_UPGRADE') == 'true') {
-                return true;
-            }
-
-            return false;
-        });
+        Feature::define('mage-upgrade', fn () => (bool) config('features.mage_upgrade'));
 
         // On by default outside local/testing (see config/features.php); tests toggle it with Feature::activate/deactivate.
         Feature::define('captcha', fn () => (bool) config('features.captcha'));
@@ -98,16 +79,6 @@ class AppServiceProvider extends ServiceProvider
             return false;
         });
 
-        Feature::define('insight_conversations', function () {
-            if (app()->environment(['local', 'testing'])) {
-                return true;
-            }
-
-            if (env('FEATURE_FLAG_INSIGHT_CONVERSATIONS')) {
-                return true;
-            }
-
-            return false;
-        });
+        Feature::define('insight_conversations', fn () => (bool) config('features.insight_conversations'));
     }
 }
