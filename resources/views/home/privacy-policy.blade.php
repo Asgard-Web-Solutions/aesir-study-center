@@ -58,7 +58,7 @@
                     
                     <x-prose.ul>
                         <x-prose.li>Update and correct their personal information at any time.</x-prose.li>
-                        <x-prose.li>Request information about their data via the forums or by sending an email (to be determined).</x-prose.li>
+                        <x-prose.li>Request information about their data via our Discord server or by sending an email (to be determined).</x-prose.li>
                         <x-prose.li>Users cannot change their exam data but can improve their grades by continuing to take exams.</x-prose.li>
                     </x-prose.ul>
                 </x-prose.section>

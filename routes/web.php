@@ -56,6 +56,7 @@ Auth::routes(['verify' => true]);
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/privacy-policy', [HomeController::class, 'privacy'])->name('privacy-policy');
 Route::get('/terms-of-service', [HomeController::class, 'tos'])->name('terms-of-service');
+Route::get('/whats-new', [HomeController::class, 'whatsNew'])->name('whats-new');
 Route::get('/pricing', [HomeController::class, 'pricing'])->name('pricing');
 Route::get('/checkout/{product}/{price}', [HomeController::class, 'checkout'])->name('checkout')->middleware($middleware);
 Route::get('/purchase-success', [HomeController::class, 'success'])->name('purchase-success')->middleware($middleware);

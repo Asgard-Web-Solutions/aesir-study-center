@@ -6,4 +6,18 @@ return [
         env('FEATURE_FLAG_CAPTCHA', ! in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
         FILTER_VALIDATE_BOOLEAN
     ),
+
+    // Off by default everywhere except local/testing.
+    'flash_cards' => filter_var(
+        env('FEATURE_FLAG_FLASH_CARDS', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
+        FILTER_VALIDATE_BOOLEAN
+    ),
+    'mage_upgrade' => filter_var(
+        env('FEATURE_FLAG_MAGE_UPGRADE', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
+        FILTER_VALIDATE_BOOLEAN
+    ),
+    'insight_conversations' => filter_var(
+        env('FEATURE_FLAG_INSIGHT_CONVERSATIONS', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
+        FILTER_VALIDATE_BOOLEAN
+    ),
 ];
