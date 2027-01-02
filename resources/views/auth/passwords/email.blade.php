@@ -2,7 +2,7 @@
 
 @section('content')
 
-    <x-card.main title="Register Account">
+    <x-card.main title="Reset Password">
         <x-card.mini>
             <form method="POST" action="{{ route('password.email') }}">
                 @csrf
