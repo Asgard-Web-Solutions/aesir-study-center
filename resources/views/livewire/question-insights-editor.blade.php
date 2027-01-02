@@ -3,7 +3,7 @@
     <x-card.main>
         <flux:tab.group>
             <flux:tabs>
-                <flux:tab name="Author"><x-user.avatar size="tiny">{{ $question->set->user->gravatarUrl() }}</x-user.avatar> {{ $question->set->user->name }}</flux:tab>
+                <flux:tab name="Author"><x-user.avatar size="tiny">{{ $question->set->user?->gravatarUrl() ?? 'https://www.gravatar.com/avatar/?d=mp&s=80' }}</x-user.avatar> {{ $question->set->user?->name ?? 'Unknown' }}</flux:tab>
 
                 @foreach($personalities as $personality)
                     <flux:tab name="Instructor-{{ $personality['id'] }}"><x-user.avatar size="tiny">{{ $personality['avatarUrl'] }}</x-user.avatar> {{ $personality['name'] }}</flux:tab>

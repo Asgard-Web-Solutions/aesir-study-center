@@ -9,6 +9,8 @@ use App\Models\Conversation;
 use App\Models\Dialog;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Throwable;
 use App\Models\User;
 use Carbon\Carbon;
 use OpenAI\Laravel\Facades\OpenAI;
@@ -21,15 +23,70 @@ class SendConversationToInstructor implements ShouldQueue
 
     public ?User $user = null;
 
+    // Cloud Flex queues cut jobs off at 90s and deliver at least once.
+    public int $timeout = 60;
+
+    public int $tries = 3;
+
+    public function backoff(): array
+    {
+        return [10, 30];
+    }
+
     /**
      * Create a new job instance.
      */
     public function __construct(
         public Conversation $conversation,
         $userid,
+        public ?int $triggerDialogId = null,
     )
     {
         $this->user = User::find($userid);
+    }
+
+    /**
+     * One run per user message at a time, so a duplicate delivery waits
+     * for (and then sees) the first run's reply.
+     */
+    public function middleware(): array
+    {
+        return [
+            (new WithoutOverlapping('instructor-reply-' . $this->conversation->id . '-' . ($this->triggerDialogId ?? 'x')))
+                ->dontRelease()
+                ->expireAfter(65),
+        ];
+    }
+
+    /**
+     * A reply (success or error) is a dialog that answers this exact message.
+     */
+    private function alreadyReplied(): bool
+    {
+        if ($this->triggerDialogId === null) {
+            return false;
+        }
+
+        return Dialog::where('conversation_id', $this->conversation->id)
+            ->where('in_reply_to_dialog_id', $this->triggerDialogId)
+            ->exists();
+    }
+
+    /**
+     * Called when retries are exhausted: leave an error reply, not a dangling spinner.
+     */
+    public function failed(?Throwable $exception): void
+    {
+        if ($this->alreadyReplied()) {
+            return;
+        }
+
+        Dialog::create([
+            'conversation_id' => $this->conversation->id,
+            'personality_id' => 0,
+            'in_reply_to_dialog_id' => $this->triggerDialogId,
+            'message' => 'There was an issue with the OpenAI API. Please try again later.',
+        ]);
     }
 
     /**
@@ -37,6 +94,10 @@ class SendConversationToInstructor implements ShouldQueue
      */
     public function handle(): void
     {
+        if ($this->alreadyReplied()) {
+            return;
+        }
+
         $personality = GetAIPersonality::execute($this->conversation->insight->ai_generated);
         $question = $this->conversation->insight->question;
         $answers = FormatAnswersForAI::execute($question);
@@ -87,12 +148,17 @@ class SendConversationToInstructor implements ShouldQueue
 
         $messages = array_merge($systemMessages, $dialogMessages);
 
-        $response = $this->ContactAI($messages);
+        $response = $this->ContactAI($messages, true);
+
+        if ($this->alreadyReplied()) {
+            return;
+        }
 
         if ($response['success']) {
             $dialog = Dialog::create([
                 'conversation_id' => $this->conversation->id,
                 'personality_id' => $this->conversation->insight->ai_generated,
+                'in_reply_to_dialog_id' => $this->triggerDialogId,
                 'message' => $response['data'],
             ]);
 
@@ -102,6 +168,7 @@ class SendConversationToInstructor implements ShouldQueue
             $dialog = Dialog::create([
                 'conversation_id' => $this->conversation->id,
                 'personality_id' => 0,
+                'in_reply_to_dialog_id' => $this->triggerDialogId,
                 'message' => $response['error'] . $response['details'],
             ]);
 
@@ -110,7 +177,7 @@ class SendConversationToInstructor implements ShouldQueue
         }
     }
 
-    public function ContactAI($messages) {
+    public function ContactAI($messages, bool $rethrowTransient = false) {
         try {
             if (config('personalities.model') == 'none') {
                 return GenerateFakeAIResponse::execute();
@@ -124,6 +191,17 @@ class SendConversationToInstructor implements ShouldQueue
             return [
                 'success' => true,
                 'data' => $result->choices[0]->message->content,
+            ];
+        } catch (\OpenAI\Exceptions\RateLimitException|\OpenAI\Exceptions\ServerException|\OpenAI\Exceptions\TransporterException $e) {
+            if ($rethrowTransient) {
+                // Let the queue retry (tries/backoff); failed() posts the error at the end.
+                throw $e;
+            }
+            logger()->error('OpenAI API Error: ' . $e->getMessage());
+            return [
+                'success' => false,
+                'error' => 'There was an issue with the OpenAI API. Please try again later.',
+                'details' => $e->getMessage(),
             ];
         } catch (\OpenAI\Exceptions\ErrorException $e) {
             logger()->error('OpenAI API Error: ' . $e->getMessage());

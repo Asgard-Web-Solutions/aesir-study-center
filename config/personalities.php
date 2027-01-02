@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'model' => env('OPENAI_MODEL', 'gpt-4o-mini'), // Use "none" to disable the AI
+    'model' => env('OPENAI_MODEL', 'gpt-6-luna'), // Use "none" to disable the AI
 
     'task_give_insight' => 'Give an explanation of exam questions and answers, helping the student to understand WHY a certain answer is correct or incorrect so they can remember the answer later. In some cases you will not be told about any incorrect answers. This is because the incorrect answers are generated at random for this test and will be different for each user that takes the test, so do not make reference to them. Also try to help the student remember which is the correct answer.',
     'format_give_insight' => 'Use a format of summarizing the question, explaining why each correct answer is the correct answer, and briefly explaining why the incorrect answers are wrong, but only if there are incorrect answers provided. Then end with an overal summary of the question\'s topic. Do not reference the order of the answers, as the order will be randomized each time the test is taken.',
