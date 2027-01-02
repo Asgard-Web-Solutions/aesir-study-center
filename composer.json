@@ -13,6 +13,7 @@
         "honeybadger-io/honeybadger-laravel": "^4.4",
         "laravel/cashier": "^16.0",
         "laravel/framework": "^12.0",
+        "laravel/nightwatch": "^1.30",
         "laravel/pennant": "^1.18",
         "laravel/pulse": "^1.4",
         "laravel/tinker": "^2.10",
