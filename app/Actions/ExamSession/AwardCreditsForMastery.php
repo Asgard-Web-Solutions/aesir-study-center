@@ -13,7 +13,7 @@ class AwardCreditsForMastery
 {
     public static function execute(User $user, ExamSet $examSet, $originalMastery, $highestMastery): Void
     {
-        $credits = $user->credit->first();
+        $credits = $user->credit;
 
         // Award familiar mastery credits!
         if ($highestMastery == Mastery::Familiar->value && $originalMastery < Mastery::Familiar->value) {
