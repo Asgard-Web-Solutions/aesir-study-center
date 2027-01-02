@@ -38,10 +38,11 @@ class ExamSessionTest extends TestCase
         }
 
         if ($route == 'answer') {
+            $answerId = DB::table('answers')->where('question_id', $question->id)->orderBy('id')->value('id');
             $data = [
-                'answer-1' => 1,
-                'question' => 1,
-                'order' => '[1]',
+                'answer-1' => $answerId,
+                'question' => $question->id,
+                'order' => '['.$answerId.']',
             ];
         }
 
@@ -214,7 +215,7 @@ class ExamSessionTest extends TestCase
         $response = $this->post(route('exam-session.store', $exam), $data);
         $session = DB::table('exam_sessions')->where('set_id', $exam->id)->where('user_id', $user->id)->first();
 
-        $response->assertRedirect(route('exam-session.test', $session->id));
+        $response->assertRedirect(route('exam-session.test', $exam));
     }
 
     // DONE: Validate data
@@ -302,7 +303,7 @@ class ExamSessionTest extends TestCase
         $response = $this->post(route('exam-session.store', $exam), $data);
 
         $session = DB::table('exam_sessions')->where('set_id', $exam->id)->where('user_id', $user->id)->first();
-        $response->assertRedirect(route('exam-session.test', $session->id));
+        $response->assertRedirect(route('exam-session.test', $exam));
     }
 
     /** @test */

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,7 +20,7 @@ class SetFactory extends Factory
         return [
             'name' => fake()->words(2, true),
             'description' => fake()->words(25, true),
-            'user_id' => 0,
+            'user_id' => User::factory(),
             'visibility' => 1,
         ];
     }

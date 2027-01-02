@@ -44,10 +44,10 @@ class QuestionInsightsDisplay extends Component
             if ($i == 0) {
                 $personalities[$i] = [
                     'id' => 0,
-                    'name' => $this->question->set->user->name,
+                    'name' => $this->question->set->user?->name ?? 'Unknown',
                     'title' => 'Author',
                     'species' => 'human',
-                    'avatarUrl' => $this->question->set->user->gravatarUrl(),
+                    'avatarUrl' => $this->question->set->user?->gravatarUrl() ?? 'https://www.gravatar.com/avatar/?d=mp&s=80',
                 ];
             } else {
                 $personalities[$i] = config('personalities.ai.' . $i);

@@ -83,17 +83,8 @@ class AppServiceProvider extends ServiceProvider
             return false;
         });
 
-        Feature::define('captcha', function () {
-            if (app()->environment(['local', 'testing'])) {
-                return false;
-            }
-
-            if (env('FEATURE_FLAG_CAPTCHA')) {
-                return true;
-            }
-
-            return false;
-        });
+        // On by default outside local/testing (see config/features.php); tests toggle it with Feature::activate/deactivate.
+        Feature::define('captcha', fn () => (bool) config('features.captcha'));
 
         Feature::define('email_verification', function () {
             if (app()->environment(['local', 'testing'])) {

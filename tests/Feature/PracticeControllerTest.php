@@ -84,7 +84,7 @@ class PracticeControllerTest extends TestCase
         $user = $this->CreateUserAndAuthenticate();
         $exam = $this->CreateSet(['user_id' => $user->id]);
         $session = $this->StartPracticeSession($user, $exam);
-        $question = Question::find(1);
+        $question = Question::where('set_id', $exam->id)->orderBy('id')->first();
 
         $response = $this->get(route('practice.review', $exam));
 
@@ -98,8 +98,8 @@ class PracticeControllerTest extends TestCase
         $user = $this->CreateUserAndAuthenticate();
         $exam = $this->CreateSet(['user_id' => $user->id]);
         $session = $this->StartPracticeSession($user, $exam);
-        $question = Question::find(1);
-        $answer = Answer::where('question_id', 1)->where('correct', 1)->first();
+        $question = Question::where('set_id', $exam->id)->orderBy('id')->first();
+        $answer = Answer::where('question_id', $question->id)->where('correct', 1)->first();
 
         $response = $this->get(route('practice.review', $exam));
 

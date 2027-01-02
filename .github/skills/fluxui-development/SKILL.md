@@ -1,61 +1,52 @@
 ---
 name: fluxui-development
-description: "Develops UIs with Flux UI Pro components. Activates when creating buttons, forms, modals, inputs, tables, charts, date pickers, or UI components; replacing HTML elements with Flux; working with flux: components; or when the user mentions Flux, component library, UI components, form fields, or asks about available Flux components."
+description: "Use this skill for Flux UI development in Livewire applications only. Trigger when working with <flux:*> components, building or customizing Livewire component UIs, creating forms, modals, tables, or other interactive elements. Covers: flux: components (buttons, inputs, modals, forms, tables, date-pickers, kanban, badges, tooltips, etc.), component composition, Tailwind CSS styling, Heroicons/Lucide icon integration, validation patterns, responsive design, and theming. Do not use for non-Livewire frameworks or non-component styling."
 license: MIT
 metadata:
   author: laravel
 ---
 
-# Flux UI Development
-
-## When to Apply
-
-Activate this skill when:
-
-- Creating new UI components or pages
-- Working with forms, modals, or interactive elements
-- Styling components with Flux UI patterns
-- Checking available Flux components
+# Flux UI development
 
 ## Documentation
 
 Use `search-docs` for detailed Flux UI patterns and documentation.
 
-## Basic Usage
+## Basic usage
 
-This project uses the Pro version of Flux UI, which includes all free and Pro components and variants.
+This project uses the Pro edition of Flux UI, which includes all free and Pro components and variants.
 
-Flux UI is a component library for Livewire built with Tailwind CSS. It provides components that are easy to use and customize.
+Flux UI is a component library for Livewire built with Tailwind CSS.
 
-Use Flux UI components when available. Fall back to standard Blade components when no Flux component exists for your needs.
+Use a Flux UI component when one exists. If no Flux component fits your needs, fall back to a standard Blade component.
 
 <!-- Basic Button -->
 ```blade
 <flux:button variant="primary">Click me</flux:button>
 ```
 
-## Available Components (Pro Edition)
+## Available components (Pro edition)
 
-Available: accordion, autocomplete, avatar, badge, brand, breadcrumbs, button, calendar, callout, card, chart, checkbox, command, composer, context, date-picker, dropdown, editor, field, file-upload, heading, icon, input, kanban, modal, navbar, otp-input, pagination, pillbox, popover, profile, radio, select, separator, skeleton, slider, switch, table, tabs, text, textarea, time-picker, toast, tooltip
+Available: accordion, autocomplete, avatar, badge, brand, breadcrumbs, button, calendar, callout, card, chart, checkbox, color-picker, command, composer, context, date-picker, dropdown, editor, field, file-upload, heading, icon, input, kanban, modal, navbar, otp-input, pagination, pillbox, popover, profile, progress, radio, select, separator, skeleton, slider, switch, table, tabs, text, textarea, time-picker, timeline, toast, tooltip
 
 ## Icons
 
-Flux includes [Heroicons](https://heroicons.com/) as its default icon set. Search for exact icon names on the Heroicons site - do not guess or invent icon names.
+Flux includes [Heroicons](https://heroicons.com/) as its default icon set. Look up exact icon names on the Heroicons site. Do not guess or invent icon names.
 
 <!-- Icon Button -->
 ```blade
 <flux:button icon="arrow-down-tray">Export</flux:button>
 ```
 
-For icons not available in Heroicons, use [Lucide](https://lucide.dev/). Import the icons you need with the Artisan command:
+For an icon that Heroicons lacks, use [Lucide](https://lucide.dev/). Import the icons you need with the Artisan command:
 
 ```bash
 php artisan flux:icon crown grip-vertical github
 ```
 
-## Common Patterns
+## Common patterns
 
-### Form Fields
+### Form fields
 
 <!-- Form Field -->
 ```blade
@@ -71,22 +62,25 @@ php artisan flux:icon crown grip-vertical github
 <!-- Table -->
 ```blade
 <flux:table>
-    <flux:table.head>
+    <flux:table.columns>
+        <flux:table.column>Column Name</flux:table.column>
+    </flux:table.columns>
+    <flux:table.rows>
         <flux:table.row>
-            <flux:table.cell>Name</flux:table.cell>
+            <flux:table.cell>Value</flux:table.cell>
         </flux:table.row>
-    </flux:table.head>
+    </flux:table.rows>
 </flux:table>
 ```
 
 ## Verification
 
-1. Check component renders correctly
+1. Check that the component renders correctly
 2. Test interactive states
 3. Verify mobile responsiveness
 
-## Common Pitfalls
+## Common pitfalls
 
-- Not checking if a Flux component exists before creating custom implementations
+- Not checking whether a Flux component exists before building a custom one
 - Forgetting to use the `search-docs` tool for component-specific documentation
-- Not following existing project patterns for Flux usage
+- Not following the project's existing Flux patterns

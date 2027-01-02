@@ -19,7 +19,7 @@ trait StartPracticeSession
                 'exam_id' => $exam->id,
                 'user_id' => $user->id,
                 'question_count' => $exam->questions->count(),
-                'question_order' => '[1,2,3,4,5,6,7,8,9,10]',
+                'question_order' => json_encode(Question::where('set_id', $exam->id)->orderBy('id')->pluck('id')->all()),
                 'question_index' => 0,
             ]);
         }

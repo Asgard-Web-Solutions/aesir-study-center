@@ -12,6 +12,11 @@
                 <x-form.text name="password" label="Password" type="password" />
                 <x-form.text name="password_confirmation" label="Confirm Password" type="password" />
 
+                <div style="position:absolute; left:-9999px;" aria-hidden="true">
+                    <label for="website_url">Leave this field empty</label>
+                    <input type="text" name="website_url" id="website_url" value="" tabindex="-1" autocomplete="off">
+                </div>
+
                 @feature('captcha')
                     <x-captcha-container />
                 @endfeature

@@ -115,7 +115,7 @@
 
                     <x-table.row>
                         <x-table.cell>
-                            @if ($exam->user) <a href="{{ route('profile.view', $master->user) }}"><x-user.avatar size="sm">{{ $master->user->gravatarUrl(128) }}</x-user.avatar></a> <a href="{{ route('profile.view', $master->user) }}" class="text-2xl no-underline link link-secondary hover:underline"">{{ $exam->user->name }}</a>@endif
+                            @if ($exam->user && $master->user) <a href="{{ route('profile.view', $master->user) }}"><x-user.avatar size="sm">{{ $master->user->gravatarUrl(128) }}</x-user.avatar></a> <a href="{{ route('profile.view', $master->user) }}" class="text-2xl no-underline link link-secondary hover:underline"">{{ $exam->user->name }}</a>@endif
                         </x-table.cell>
                         <x-table.cell>
                             <i class="

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Hash;
 use Rahul900day\Captcha\Facades\Captcha;
 use Rahul900day\Captcha\Rules\Captcha as CaptchaRule;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Log;
 use Laravel\Pennant\Feature;
 
 class RegisterController extends Controller
@@ -42,6 +43,19 @@ class RegisterController extends Controller
     public function __construct()
     {
         $this->middleware('guest');
+        $this->middleware('throttle:5,1')->only('register');
+    }
+
+    /**
+     * Show the registration form, reporting a misconfigured captcha.
+     */
+    public function showRegistrationForm()
+    {
+        if (Feature::active('captcha') && (! config('captcha.sitekey') || ! config('captcha.secret'))) {
+            Log::error('Registration captcha is enabled but CAPTCHA_SITE_KEY or CAPTCHA_SECRET_KEY is empty; sign-ups will fail.');
+        }
+
+        return view('auth.register');
     }
 
     /**
@@ -53,6 +67,8 @@ class RegisterController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc,dns,strict,spoof,filter', 'max:255', 'unique:users'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            // Honeypot: hidden field that real users never fill in.
+            'website_url' => ['prohibited'],
         ];
 
         if (Feature::active('captcha')) {
@@ -62,7 +78,9 @@ class RegisterController extends Controller
             ];
         }
 
-        return Validator::make($data, $validationRules);
+        return Validator::make($data, $validationRules, [
+            'website_url.prohibited' => 'We could not process your registration. Please try again.',
+        ]);
     }
 
     /**
