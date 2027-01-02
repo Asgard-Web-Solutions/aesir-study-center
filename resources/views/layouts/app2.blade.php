@@ -202,6 +202,7 @@
             <h6 class="footer-title">Useful Links</h6>
             <a class="link link-hover" href="{{ route('home') }}">Welcome</a>
             <a class="link link-hover" href="{{ route('pricing') }}">Pricing</a>
+            <a class="link link-hover" href="{{ route('whats-new') }}">What's New</a>
         </nav>
         <nav>
             <h6 class="footer-title">Community</h6>
