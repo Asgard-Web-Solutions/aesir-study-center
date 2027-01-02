@@ -20,4 +20,7 @@ return [
         env('FEATURE_FLAG_INSIGHT_CONVERSATIONS', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
         FILTER_VALIDATE_BOOLEAN
     ),
+
+    // Asks unverified users to verify their email before using their account. Read in routes/web.php.
+    'email_verification' => filter_var(env('FEATURE_FLAG_EMAIL_VERIFICATION', false), FILTER_VALIDATE_BOOLEAN),
 ];
